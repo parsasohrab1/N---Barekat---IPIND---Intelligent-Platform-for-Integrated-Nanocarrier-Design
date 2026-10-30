@@ -65,3 +65,8 @@ pytest -q     # ~8 minutes on CPU; smoke models are trained once
 ```
 
 > The `joblib ... wmic` messages and occasional `access violation` (faulthandler) on Windows are harmless and do not affect results.
+
+
+## Articles
+
+See [docs/ARTICLE.md](docs/ARTICLE.md) for the article prepared from this product (in preparation).
