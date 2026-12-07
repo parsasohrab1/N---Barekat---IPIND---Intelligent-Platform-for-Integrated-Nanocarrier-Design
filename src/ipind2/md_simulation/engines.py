@@ -307,11 +307,13 @@ class CondaOpenMMEngine:
     def __init__(
         self,
         python: Optional[str] = None,
-        platform: str = "OpenCL",
+        platform: str = "auto",
         report_ps: float = 10.0,
         equil_ps: float = 100.0,
         timeout_s: Optional[float] = None,
         seed: int = 7,
+        workdir: Optional[str] = None,
+        segment_ns: float = 1.0,
     ):
         import os
 
@@ -321,6 +323,8 @@ class CondaOpenMMEngine:
         self.equil_ps = equil_ps
         self.timeout_s = timeout_s
         self.seed = seed
+        self.workdir = workdir  # persistent checkpoint dir: makes the run resumable/extendable
+        self.segment_ns = segment_ns
 
     def available(self) -> bool:
         return bool(self.python) and Path(self.python).exists()
@@ -342,8 +346,11 @@ class CondaOpenMMEngine:
             command = [
                 self.python, str(runner), "--smiles", smiles, "--ns", str(duration_ns), "--out", str(out),
                 "--platform", kwargs.get("platform", self.platform), "--report-ps", str(self.report_ps),
-                "--equil-ps", str(self.equil_ps), "--seed", str(self.seed),
+                "--equil-ps", str(self.equil_ps), "--seed", str(self.seed), "--segment-ns", str(self.segment_ns),
             ]
+            workdir = kwargs.get("workdir", self.workdir)
+            if workdir:
+                command += ["--workdir", str(workdir)]
             result = subprocess.run(command, capture_output=True, text=True, timeout=self.timeout_s)
             if result.returncode == 3:  # unsupported chemistry / invalid input (reported by the runner)
                 detail = result.stdout.strip().splitlines()[-1] if result.stdout.strip() else "unsupported input"

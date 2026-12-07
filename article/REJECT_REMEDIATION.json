@@ -1,0 +1,17 @@
+{
+  "reject_journal": "Advanced Engineering Informatics",
+  "reject_id": "ADVEI-D-26-14005",
+  "reason": "Metadata/abstract described IPIND nanocarrier design; uploaded manuscript body was about clinical probability calibration (wrong file / swapped article).",
+  "host": "Journal of Biomedical Informatics",
+  "remediation": [
+    "Single consistent title/abstract/body on IPIND nanocarrier-design informatics",
+    "Public LANTERN/AGILE GNN+Morgan evaluation retained",
+    "Series-aware cross-conformal applicability-domain audit added as novelty",
+    "Honest MD status: real OpenMM, 2 ns validated, 100 ns gate unmet",
+    "Remap off AEI to JBI / CBM / ADDR-informatics",
+    "Affiliation: Parsa International Group, Istanbul, Turkey"
+  ],
+  "figs": [],
+  "ms": "ipind-REALDATA-manuscript.docx",
+  "fully_registered": false
+}

@@ -302,3 +302,98 @@ class TestCondaOpenMMEngine:
 
         with pytest.raises(ValueError, match="Sage"):
             CondaOpenMMEngine(python=self.MD_PYTHON, platform="CPU").simulate("OCCS[Au]", duration_ns=0.01)
+
+
+class TestCampaignAndResumableRuns:
+    MD_PYTHON = "C:/Users/asus/miniforge3/envs/ipind-md/python.exe"
+
+    @staticmethod
+    def _row(smiles, ns):
+        return {"smiles": smiles, "simulated_ns": ns, "meets_100ns": ns >= 100.0}
+
+    def _report(self, tmp_path, name, rows, failures=()):
+        import json
+
+        path = tmp_path / name
+        path.write_text(json.dumps({"candidates": rows, "failures": list(failures), "total_wall_seconds": 10.0,
+                                    "required_ns": 100.0, "requested_ns": 100.0, "model": "m", "limitations": []}), encoding="utf-8")
+        return str(path)
+
+    def test_merge_recomputes_complete_from_candidates(self, tmp_path):
+        from ipind2.md_simulation.campaign import merge_reports
+
+        a = self._report(tmp_path, "a.json", [self._row("CCO", 100.0)])
+        b = self._report(tmp_path, "b.json", [self._row("CCN", 100.0)])
+        merged = merge_reports([a, b], str(tmp_path / "m.json"))
+        assert merged["complete"] is True and len(merged["candidates"]) == 2 and merged["shards"] == 2
+
+    def test_merge_is_not_complete_if_any_candidate_is_short_or_failed(self, tmp_path):
+        from ipind2.md_simulation.campaign import merge_reports
+
+        short = merge_reports([self._report(tmp_path, "a.json", [self._row("CCO", 100.0), self._row("CCN", 2.0)])], str(tmp_path / "m1.json"))
+        assert short["complete"] is False, "one 2 ns candidate must block completion"
+        failed = merge_reports([self._report(tmp_path, "c.json", [self._row("CCO", 100.0)], failures=[{"smiles": "CCC", "error": "x"}])], str(tmp_path / "m2.json"))
+        assert failed["complete"] is False
+        assert merge_reports([self._report(tmp_path, "e.json", [])], str(tmp_path / "m3.json"))["complete"] is False
+
+    def test_merge_dedupes_and_clears_failures_that_were_rerun(self, tmp_path):
+        from ipind2.md_simulation.campaign import merge_reports
+
+        first = self._report(tmp_path, "a.json", [self._row("CCO", 100.0)], failures=[{"smiles": "CCN", "error": "crash"}])
+        rerun = self._report(tmp_path, "b.json", [self._row("CCN", 100.0), self._row("CCO", 100.0)])
+        merged = merge_reports([first, rerun], str(tmp_path / "m.json"))
+        assert [r["smiles"] for r in merged["candidates"]] == ["CCO", "CCN"] and merged["failures"] == [] and merged["complete"]
+
+    def test_workdir_is_stable_and_distinct_per_candidate(self):
+        from ipind2.md_simulation.campaign import _workdir_for
+
+        assert _workdir_for("/w", "CCO") == _workdir_for("/w", "CCO") != _workdir_for("/w", "CCN")
+        assert _workdir_for(None, "CCO") is None
+
+    def test_shard_argument_validated(self, tmp_path):
+        from ipind2.md_simulation import CondaOpenMMEngine
+        from ipind2.md_simulation.campaign import run_campaign
+
+        python = tmp_path / "python.exe"
+        python.write_text("x")
+        with pytest.raises(ValueError, match="shard"):
+            run_campaign("m", 1, 1.0, "CPU", str(tmp_path / "o.json"), python=str(python), smiles=["CCO"], shard="3/2")
+
+    def test_engine_forwards_workdir_and_segment_to_runner(self, tmp_path, monkeypatch):
+        from types import SimpleNamespace
+
+        from ipind2.md_simulation import CondaOpenMMEngine
+
+        python = tmp_path / "python.exe"
+        python.write_text("x")
+        seen = {}
+
+        def run(command, **kwargs):
+            seen["command"] = command
+            return SimpleNamespace(returncode=1, stdout="", stderr="stop")
+
+        monkeypatch.setattr(subprocess, "run", run)
+        with pytest.raises(RuntimeError):
+            CondaOpenMMEngine(python=str(python), segment_ns=0.5).simulate("CCO", duration_ns=1.0, workdir=str(tmp_path / "w"))
+        command = seen["command"]
+        assert command[command.index("--workdir") + 1] == str(tmp_path / "w")
+        assert command[command.index("--segment-ns") + 1] == "0.5" and command[command.index("--platform") + 1] == "auto"
+
+    @pytest.mark.skipif(not __import__("os").path.exists(MD_PYTHON), reason="MD conda env (ipind-md) not installed")
+    def test_real_crash_resume_and_extend(self, tmp_path, monkeypatch):
+        """Kill a real run after 2 segments, resume it, then extend it; earlier frames must be untouched."""
+        from ipind2.md_simulation import CondaOpenMMEngine
+
+        work = str(tmp_path / "w")
+        kwargs = dict(python=self.MD_PYTHON, platform="CPU", report_ps=2.0, equil_ps=2.0, segment_ns=0.004, workdir=work)
+        monkeypatch.setenv("IPIND_MD_FAIL_AFTER_SEGMENTS", "2")
+        with pytest.raises(RuntimeError, match="exit 99"):
+            CondaOpenMMEngine(**kwargs).simulate("CCCCCCCCCC[N+](C)(C)C", duration_ns=0.012)
+        monkeypatch.delenv("IPIND_MD_FAIL_AFTER_SEGMENTS")
+        resumed = CondaOpenMMEngine(**kwargs).simulate("CCCCCCCCCC[N+](C)(C)C", duration_ns=0.012)
+        assert resumed.simulated_ns == pytest.approx(0.012) and resumed.metadata["restarts"] == 1 and resumed.metadata["segments"] == 3
+        extended = CondaOpenMMEngine(**kwargs).simulate("CCCCCCCCCC[N+](C)(C)C", duration_ns=0.016)
+        assert extended.simulated_ns == pytest.approx(0.016) and extended.coords.shape[0] == resumed.coords.shape[0] + 2
+        assert np.array_equal(extended.coords[: resumed.coords.shape[0]], resumed.coords), "extending must not alter earlier frames"
+        with pytest.raises(ValueError, match="different run"):  # a workdir cannot be reused for another molecule
+            CondaOpenMMEngine(**kwargs).simulate("CCCCCCCCCCCC", duration_ns=0.004)

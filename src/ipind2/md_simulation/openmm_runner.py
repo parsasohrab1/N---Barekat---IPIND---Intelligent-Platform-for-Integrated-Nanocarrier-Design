@@ -1,7 +1,7 @@
 """
 Standalone OpenMM MD runner — executed *inside the MD conda environment* (``ipind-md``), not the main env.
 
-    python openmm_runner.py --smiles "CCCC..." --ns 1.0 --out traj.npz [--platform CPU|OpenCL]
+    python openmm_runner.py --smiles "CCCC..." --ns 1.0 --out traj.npz [--platform auto|CUDA|OpenCL|CPU] [--workdir DIR]
 
 Model (be explicit about what this is):
   * force field: OpenFF 2.2.0 "Sage" (SMIRNOFF) applied through OpenFF Interchange;
@@ -63,58 +63,128 @@ def build_system(smiles: str):
     return system, positions, molecule, elements, bonds
 
 
-def run(smiles: str, ns: float, out: str, platform_name: str, report_ps: float, equil_ps: float, seed: int):
+def pick_platform(name: str) -> str:
+    """'auto' prefers CUDA, then OpenCL, then CPU (whatever this OpenMM build actually offers)."""
+    import openmm
+
+    available = [openmm.Platform.getPlatform(i).getName() for i in range(openmm.Platform.getNumPlatforms())]
+    if name != "auto":
+        if name not in available:
+            raise ValueError(f"platform {name!r} not available; this OpenMM offers {available}")
+        return name
+    for candidate in ("CUDA", "OpenCL", "CPU"):
+        if candidate in available:
+            return candidate
+    return available[0]
+
+
+def run(smiles: str, ns: float, out: str, platform_name: str, report_ps: float, equil_ps: float, seed: int,
+        workdir: str = None, segment_ns: float = 1.0):
+    """
+    Resumable production run.
+
+    State lives in ``workdir`` (a temp dir if None): after equilibration and after every ``segment_ns`` of
+    production, the full OpenMM state (positions, velocities, integrator) is checkpointed together with the frames
+    of that segment. Re-running with the same ``workdir`` continues where it stopped; asking for a larger ``ns``
+    *extends* a finished run. The output ``.npz`` is assembled from all segments.
+    """
+    import os
+    import tempfile
+
     import openmm
     from openmm import unit
+
+    platform_name = pick_platform(platform_name)
+    work = workdir or tempfile.mkdtemp(prefix="ipind_md_")
+    os.makedirs(work, exist_ok=True)
+    progress_path = os.path.join(work, "progress.json")
+    state_path = os.path.join(work, "state.xml")
 
     system, positions, molecule, elements, bonds = build_system(smiles)
     integrator = openmm.LangevinMiddleIntegrator(310 * unit.kelvin, 1.0 / unit.picosecond, 0.002 * unit.picoseconds)
     integrator.setRandomNumberSeed(seed)
     platform = openmm.Platform.getPlatformByName(platform_name)
+    properties = {"Precision": "mixed"} if platform_name in ("CUDA", "OpenCL") else {}
 
-    # Simulation needs an app.Topology; build a minimal one with matching atom count
     topology = openmm.app.Topology()
     chain = topology.addChain()
     residue = topology.addResidue("MOL", chain)
     atoms = [topology.addAtom(e, openmm.app.Element.getBySymbol(e), residue) for e in elements]
     for i, j in bonds:
         topology.addBond(atoms[i], atoms[j])
-    simulation = openmm.app.Simulation(topology, system, integrator, platform)
-    simulation.context.setPositions(positions)
-
-    start_energy = simulation.context.getState(getEnergy=True).getPotentialEnergy().value_in_unit(unit.kilocalories_per_mole)
-    simulation.minimizeEnergy(maxIterations=2000)
-    minimized = simulation.context.getState(getEnergy=True).getPotentialEnergy().value_in_unit(unit.kilocalories_per_mole)
-    simulation.context.setVelocitiesToTemperature(310 * unit.kelvin, seed)
+    simulation = openmm.app.Simulation(topology, system, integrator, platform, properties)
 
     dt_ps = 0.002
-    simulation.step(int(equil_ps / dt_ps))
-
-    steps_total = int(round(ns * 1000.0 / dt_ps))
     steps_per_frame = max(int(round(report_ps / dt_ps)), 1)
-    n_frames = max(steps_total // steps_per_frame, 1)
-    frames, energies, temps = [], [], []
-    started = time.perf_counter()
-    for _ in range(n_frames):
-        simulation.step(steps_per_frame)
-        state = simulation.context.getState(getPositions=True, getEnergy=True)
-        frames.append(state.getPositions(asNumpy=True).value_in_unit(unit.angstrom))
-        energies.append(state.getPotentialEnergy().value_in_unit(unit.kilocalories_per_mole))
-    wall = time.perf_counter() - started
-    simulated_ns = n_frames * steps_per_frame * dt_ps / 1000.0
+    frames_per_segment = max(int(round(segment_ns * 1000.0 / report_ps)), 1)
+    total_frames = max(int(round(ns * 1000.0 / report_ps)), 1)
 
-    coords = np.asarray(frames, dtype=np.float32)
-    finite = bool(np.isfinite(coords).all() and np.isfinite(energies).all())
+    if os.path.exists(progress_path):
+        with open(progress_path) as handle:
+            progress = json.load(handle)
+        if progress["smiles"] != smiles or progress["seed"] != seed or progress["report_ps"] != report_ps:
+            raise ValueError("workdir belongs to a different run (smiles/seed/report_ps differ); use a fresh workdir")
+        simulation.loadState(state_path)
+        progress["restarts"] += 1
+    else:
+        simulation.context.setPositions(positions)
+        start_energy = simulation.context.getState(getEnergy=True).getPotentialEnergy().value_in_unit(unit.kilocalories_per_mole)
+        simulation.minimizeEnergy(maxIterations=2000)
+        minimized = simulation.context.getState(getEnergy=True).getPotentialEnergy().value_in_unit(unit.kilocalories_per_mole)
+        simulation.context.setVelocitiesToTemperature(310 * unit.kelvin, seed)
+        simulation.step(int(equil_ps / dt_ps))
+        simulation.saveState(state_path)
+        progress = {"smiles": smiles, "seed": seed, "report_ps": report_ps, "frames_done": 0, "segments": 0,
+                    "production_wall_seconds": 0.0, "energy_start_kcal": start_energy,
+                    "energy_minimized_kcal": minimized, "restarts": 0}
+        with open(progress_path, "w") as handle:
+            json.dump(progress, handle)
+
+    while progress["frames_done"] < total_frames:
+        n_frames = min(frames_per_segment, total_frames - progress["frames_done"])
+        frames, energies = [], []
+        started = time.perf_counter()
+        for _ in range(n_frames):
+            simulation.step(steps_per_frame)
+            state = simulation.context.getState(getPositions=True, getEnergy=True)
+            frames.append(state.getPositions(asNumpy=True).value_in_unit(unit.angstrom))
+            energies.append(state.getPotentialEnergy().value_in_unit(unit.kilocalories_per_mole))
+        wall = time.perf_counter() - started
+        chunk = np.asarray(frames, dtype=np.float32)
+        if not (np.isfinite(chunk).all() and np.isfinite(energies).all()):
+            raise RuntimeError("non-finite coordinates/energies: simulation blew up")
+        # Order matters: segment data first, then state, then progress — a crash in between can never leave
+        # progress.json ahead of the data it points to (worst case one segment is recomputed).
+        np.savez_compressed(os.path.join(work, f"seg_{progress['segments']:05d}.npz"), coords=chunk, energies=np.asarray(energies))
+        simulation.saveState(state_path)
+        progress["frames_done"] += n_frames
+        progress["segments"] += 1
+        progress["production_wall_seconds"] += wall
+        with open(progress_path, "w") as handle:
+            json.dump(progress, handle)
+        print(f"[segment {progress['segments']}] {progress['frames_done'] * report_ps / 1000.0:.3f} ns done", file=sys.stderr, flush=True)
+        if os.environ.get("IPIND_MD_FAIL_AFTER_SEGMENTS") == str(progress["segments"]):  # test hook: simulate a crash
+            raise SystemExit(99)
+
+    parts = []
+    for k in range(progress["segments"]):
+        with np.load(os.path.join(work, f"seg_{k:05d}.npz")) as segment:
+            parts.append((segment["coords"], segment["energies"]))
+    coords = np.concatenate([p[0] for p in parts])
+    energies = np.concatenate([p[1] for p in parts])
+    simulated_ns = coords.shape[0] * report_ps / 1000.0
+    wall = progress["production_wall_seconds"]
     meta = {
         "engine": "openmm", "version": openmm.__version__, "platform": platform_name,
         "forcefield": "openff-2.2.0 (Sage) + Gasteiger charges + OBC2 implicit solvent",
         "temperature_k": 310, "dt_fs": 2, "equilibration_ps": equil_ps, "frame_interval_ps": report_ps,
         "simulated_ns": simulated_ns, "wall_seconds": wall,
         "ns_per_day": simulated_ns / wall * 86400.0 if wall > 0 else None,
-        "n_atoms": len(elements), "energy_start_kcal": start_energy, "energy_minimized_kcal": minimized,
-        "finite": finite, "seed": seed,
+        "n_atoms": len(elements), "energy_start_kcal": progress["energy_start_kcal"],
+        "energy_minimized_kcal": progress["energy_minimized_kcal"],
+        "finite": True, "seed": seed, "segments": progress["segments"], "restarts": progress["restarts"],
     }
-    np.savez_compressed(out, coords=coords, energies=np.asarray(energies), elements=np.asarray(elements),
+    np.savez_compressed(out, coords=coords, energies=energies, elements=np.asarray(elements),
                         bonds=np.asarray(bonds, dtype=np.int32), meta=json.dumps(meta))
     print(json.dumps(meta))
 
@@ -124,13 +194,16 @@ def main() -> int:
     parser.add_argument("--smiles", required=True)
     parser.add_argument("--ns", type=float, required=True)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--platform", default="CPU")
+    parser.add_argument("--platform", default="auto", help="auto | CUDA | OpenCL | CPU")
     parser.add_argument("--report-ps", type=float, default=10.0)
     parser.add_argument("--equil-ps", type=float, default=100.0)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--workdir", default=None, help="persistent dir for checkpoints (resume/extend)")
+    parser.add_argument("--segment-ns", type=float, default=1.0)
     args = parser.parse_args()
     try:
-        run(args.smiles, args.ns, args.out, args.platform, args.report_ps, args.equil_ps, args.seed)
+        run(args.smiles, args.ns, args.out, args.platform, args.report_ps, args.equil_ps, args.seed,
+            args.workdir, args.segment_ns)
     except ValueError as exc:
         print(json.dumps({"error": str(exc)}))
         return 3

@@ -1,0 +1,10 @@
+name: ipind-md
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - openmm            # conda-forge picks the CUDA build automatically when a GPU driver is present
+  - openff-toolkit-base
+  - openff-interchange-base
+  - openff-forcefields
+  - rdkit
+  - numpy

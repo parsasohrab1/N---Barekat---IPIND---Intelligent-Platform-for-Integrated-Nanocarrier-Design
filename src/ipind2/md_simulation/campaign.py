@@ -40,18 +40,32 @@ def pick_candidates(model_dir: str, n: int, seed: int = 0) -> List[str]:
     return chosen[:n]
 
 
+def _workdir_for(root: Optional[str], smiles: str) -> Optional[str]:
+    """Stable per-candidate checkpoint directory (same SMILES -> same dir -> resume)."""
+    import hashlib
+
+    return str(Path(root) / hashlib.sha1(smiles.encode()).hexdigest()[:12]) if root else None
+
+
 def run_campaign(model_dir: str, n: int, ns: float, platform: str, out: str, python: Optional[str] = None,
-                 smiles: Optional[List[str]] = None) -> dict:
+                 smiles: Optional[List[str]] = None, work_dir: Optional[str] = None,
+                 shard: Optional[str] = None) -> dict:
+    """``work_dir`` makes every candidate resumable; ``shard='i/n'`` runs only every n-th candidate (offset i)."""
     engine = CondaOpenMMEngine(python=python, platform=platform)
     if not engine.available():
         raise MDEngineUnavailable("set IPIND_MD_PYTHON to the ipind-md environment's python")
     candidates = smiles or pick_candidates(model_dir, n)
+    if shard:
+        index, count = (int(x) for x in shard.split("/"))
+        if not 0 <= index < count:
+            raise ValueError("shard must look like i/n with 0 <= i < n")
+        candidates = candidates[index::count]
     started = time.time()
     rows, failures = [], []
     for smi in candidates:
         t0 = time.time()
         try:
-            trajectory = engine.simulate(smi, duration_ns=ns)
+            trajectory = engine.simulate(smi, duration_ns=ns, workdir=_workdir_for(work_dir, smi))
         except (ValueError, RuntimeError) as exc:
             failures.append({"smiles": smi, "error": str(exc)[:300]})
             continue
@@ -63,6 +77,7 @@ def run_campaign(model_dir: str, n: int, ns: float, platform: str, out: str, pyt
             "order_parameter": result.order_parameter, "potential_energy_mean_kcal": result.energy_mean_kcal,
             "stable": result.stable, "meets_100ns": result.meets_sim_time, "ns_per_day": meta["ns_per_day"],
             "wall_seconds": round(time.time() - t0, 1), "platform": meta["platform"],
+            "restarts": meta.get("restarts", 0), "production_wall_seconds": round(meta["wall_seconds"], 1),
         })
     complete = bool(rows) and not failures and all(r["meets_100ns"] for r in rows)
     report = {
@@ -81,16 +96,58 @@ def run_campaign(model_dir: str, n: int, ns: float, platform: str, out: str, pyt
     return report
 
 
+def merge_reports(paths: List[str], out: str) -> dict:
+    """Combine shard reports into one; `complete` is recomputed from the merged candidates (never copied)."""
+    merged = {"candidates": [], "failures": [], "total_wall_seconds": 0.0, "shards": len(paths)}
+    first = None
+    seen = set()
+    for path in paths:
+        report = json.loads(Path(path).read_text(encoding="utf-8"))
+        first = first or report
+        for row in report["candidates"]:
+            if row["smiles"] not in seen:
+                seen.add(row["smiles"])
+                merged["candidates"].append(row)
+        merged["failures"] += report.get("failures", [])
+        merged["total_wall_seconds"] += report.get("total_wall_seconds", 0.0)
+    done = {r["smiles"] for r in merged["candidates"]}
+    merged["failures"] = [f for f in merged["failures"] if f["smiles"] not in done]
+    for key in ("required_ns", "requested_ns", "model", "limitations"):
+        merged[key] = first.get(key) if first else None
+    merged["complete"] = bool(merged["candidates"]) and not merged["failures"] and all(
+        r["meets_100ns"] for r in merged["candidates"]
+    )
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+    return merged
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="IPIND² real-MD validation campaign")
-    parser.add_argument("--model-dir", required=True)
+    parser.add_argument("--merge", nargs="+", default=None, help="merge shard reports into --out and exit")
+    parser.add_argument("--work-dir", default=None, help="root for per-candidate checkpoints (resume/extend)")
+    parser.add_argument("--shard", default=None, help="i/n: run only every n-th candidate starting at i")
+    parser.add_argument("--model-dir", default=None)
     parser.add_argument("--n", type=int, default=3)
     parser.add_argument("--ns", type=float, default=2.0)
-    parser.add_argument("--platform", default="OpenCL")
+    parser.add_argument("--platform", default="auto", help="auto | CUDA | OpenCL | CPU")
     parser.add_argument("--out", default="docs/md_validation.json")
     parser.add_argument("--smiles", nargs="*", default=None, help="skip the design step and simulate these")
+    parser.add_argument("--smiles-file", default=None, help="one SMILES per line (skips the design step)")
     args = parser.parse_args()
-    report = run_campaign(args.model_dir, args.n, args.ns, args.platform, args.out, smiles=args.smiles)
+    if args.merge:
+        merged = merge_reports(args.merge, args.out)
+        print(json.dumps({"complete": merged["complete"], "candidates": len(merged["candidates"]),
+                          "failures": len(merged["failures"])}))
+        return 0 if merged["complete"] else 1
+    smiles = args.smiles
+    if args.smiles_file:
+        smiles = [line.strip() for line in Path(args.smiles_file).read_text(encoding="utf-8").splitlines()
+                  if line.strip() and not line.startswith("#")]
+    if not args.model_dir and not smiles:
+        parser.error("--model-dir is required unless --smiles/--smiles-file is given or --merge is used")
+    report = run_campaign(args.model_dir, args.n, args.ns, args.platform, args.out, smiles=smiles,
+                          work_dir=args.work_dir, shard=args.shard)
     print(json.dumps({k: report[k] for k in ("complete", "requested_ns", "total_wall_seconds")}, indent=2))
     for row in report["candidates"]:
         print(f"{row['smiles'][:50]:50s} atoms={row['n_atoms']:3d} {row['simulated_ns']}ns Rg={row['rg_mean_A']:.2f}Å "

@@ -110,7 +110,7 @@ Under severe distribution shift (model trained on lipids, new data polymer, 30 r
 python -m ipind2.training.train --profile release --out models/v1     # ~35 minutes on CPU
 python -m ipind2.training.validate --model-dir models/v1 --out docs/validation_report.json --seed-library
 python -m ipind2.trl --tests-passed yes
-pytest -q                                                              # 345 tests
+pytest -q                                                              # 352 tests
 ```
 
 ## Trusting the tests

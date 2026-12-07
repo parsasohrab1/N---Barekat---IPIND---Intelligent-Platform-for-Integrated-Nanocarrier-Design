@@ -1,0 +1,16 @@
+﻿date_utc=2026-12-07T16:15:47.0108062+03:30
+docker_daemon=up
+services_up=db,redis
+pg_isready=/var/run/postgresql:5432 - accepting connections
+redis=PONG
+compose_ps:
+NAME                                                                                   IMAGE                COMMAND                  SERVICE   CREATED         STATUS         PORTS
+n---barekat---ipind---intelligent-platform-for-integrated-nanocarrier-design-db-1      postgres:16-alpine   "docker-entrypoint.s…"   db        5 minutes ago   Up 5 minutes   5432/tcp
+n---barekat---ipind---intelligent-platform-for-integrated-nanocarrier-design-redis-1   redis:7-alpine       "docker-entrypoint.s…"   redis     5 minutes ago   Up 5 minutes   6379/tcp
+
+tls_proxy=NOT_STARTED
+reason=proxy service depends_on api; api image build was not completed in this session (no models/current release bundle). Partial staging evidence only.
+R5_met=false
+R6_met=false
+R3_met=false
+note=Do not write signed trl_attestations.json until PostgreSQL+TLS1.3 nginx+Redis+API healthcheck all pass.

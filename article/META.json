@@ -1,0 +1,24 @@
+{
+  "id": "ipind-nanocarrier",
+  "manuscript_id_reject": "ADVEI-D-26-14005",
+  "reject_journal": "Advanced Engineering Informatics",
+  "reject_reason": "Critical inconsistency: metadata/abstract described an IPIND nanocarrier-design platform while the uploaded body discussed clinical probability calibration. Resubmission uses one consistent nanocarrier-design informatics manuscript.",
+  "title": "IPIND: Intelligent Platform for Integrated Nanocarrier Design — Public-Data Evaluation, Series-Aware Conformal Applicability Domain, and Molecular-Dynamics Checks",
+  "host": "Journal of Biomedical Informatics",
+  "host_alternates": [
+    "Journal of Biomedical Informatics",
+    "Computers in Biology and Medicine",
+    "Advanced Drug Delivery Reviews (informatics / computational design notes)"
+  ],
+  "author": "Mohammad Parsa Sohrabi",
+  "email": "oil.ms.sohrabi@gmail.com",
+  "affiliation": "Parsa International Group, Istanbul, Turkey",
+  "domain": "health",
+  "repo": "https://github.com/parsasohrab1/N---Barekat---IPIND---Intelligent-Platform-for-Integrated-Nanocarrier-Design",
+  "fully_registered": false,
+  "status": "remediated_ms_ready_user_self_register",
+  "trl_claimed": 4,
+  "trl_note": "Evidence-based TRL 4. R1–R2 met on public LANTERN/AGILE. R3 unmet (real OpenMM MD validated at 2 ns, not ≥100 ns). R4 unmet (no partner-lab loop). R5/R6 depend on staging and independent security attestations documented in docs/TRL_ASSESSMENT.md.",
+  "consistency_fix": "Title, abstract, keywords, highlights, and body all address IPIND lipid-nanocarrier design informatics only. No clinical probability-calibration content.",
+  "pack": "C:\\Users\\asus\\Documents\\articles\\ipind-upload"
+}

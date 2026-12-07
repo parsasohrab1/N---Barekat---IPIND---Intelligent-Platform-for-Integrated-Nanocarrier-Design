@@ -2,6 +2,8 @@
 
 > **Honest result: TRL 4 proven; TRL 5 not yet achieved.**
 > The code and tests provide the engineering readiness for TRL 5, but TRL 5 means validation in a **relevant environment** (real data/experiments, real MD, staging deployment), and these are not achieved by writing code. The "Remaining steps" section states exactly what is needed.
+>
+> **2026-12-07 maturity push:** resumable/shardable OpenMM campaign + `deploy/cloud_md/` committed; self-signed staging certs and compose files prepared; Docker daemon was **not** reachable for a signed R5 attestation on this machine (`docs/staging_evidence/compose_smoke.txt`). R3 still unmet (longest real MD = 2 ns). R4/R6 unmet.
 
 The output below was computed by `python -m ipind2.trl --tests-passed yes` from `docs/validation_report.json` and `benchmarks/history.json` (criteria in [`src/ipind2/trl.py`](../src/ipind2/trl.py), with a test proving that synthetic data or a claim cannot reach TRL 5).
 
@@ -41,6 +43,6 @@ Manual attestation template:
 
 ## What is actually proven
 
-- 345 automated tests pass; the security tests and bug regressions were confirmed with a **mutation check** (see [`MODEL_VALIDATION.md`](MODEL_VALIDATION.md)).
+- 352 automated tests pass; the security tests and bug regressions were confirmed with a **mutation check** (see [`MODEL_VALIDATION.md`](MODEL_VALIDATION.md)).
 - NFR-01/02/03 and FR-03 on held-out **synthetic** data; NFR-04/05/06/08 with real measurement; NFR-10 in terms of size (not public origin).
 - These numbers are not "accuracy on experimental data".

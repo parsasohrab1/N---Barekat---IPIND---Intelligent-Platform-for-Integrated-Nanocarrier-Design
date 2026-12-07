@@ -68,7 +68,7 @@ The main environment does not need OpenMM. Real MD runs in a separate conda env 
 conda create -n ipind-md -c conda-forge python=3.11 openmm openff-toolkit-base \
     openff-interchange-base openff-forcefields rdkit numpy
 export IPIND_MD_PYTHON=/path/to/miniforge3/envs/ipind-md/python    # python.exe on Windows
-python -m ipind2.md_simulation.campaign --model-dir models/v1 --n 3 --ns 100 --platform OpenCL --out docs/md_validation.json
+python -m ipind2.md_simulation.campaign --model-dir models/v1 --n 3 --ns 100 --platform auto --out docs/md_validation.json
 ```
 
 What this MD is, and is not:
@@ -78,3 +78,5 @@ What this MD is, and is not:
 - Elements without Sage parameters (Au, Fe, Si, Zn, ...) are rejected cleanly and reported as skipped.
 - Throughput measured on this project's laptop (8 CPU cores, MX450 via OpenCL), 162–221-atom lipids: **65–116 ns/day**, so 100 ns per candidate takes about 1–1.5 days. Plan the full requirement on a GPU server or cloud GPU.
 - `docs/md_validation.json` has `complete: true` only if every candidate ran on a real engine for at least 100 ns; the TRL assessor (criterion R3) reads exactly that flag.
+
+For the full 100 ns campaign on a Linux/cloud machine (resumable, shardable), see [`deploy/cloud_md/README.md`](../deploy/cloud_md/README.md).
