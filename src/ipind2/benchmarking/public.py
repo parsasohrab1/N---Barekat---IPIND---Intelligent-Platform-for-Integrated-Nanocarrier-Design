@@ -2,8 +2,8 @@
 Benchmark on a real public dataset (FR-12, the R2 criterion in ``trl.py``).
 
 Registered dataset: **LANTERN/AGILE HeLa** — 1100 ionizable lipids (SMILES) with continuous experimental
-transfection efficiency (``Target``); the file ``data/AGILE.csv`` from the MIT repo
-https://github.com/AsalMehradfar/LANTERN. The file is not shipped with the repo (download it into ``data/external/``).
+transfection efficiency (``Target``); the pinned source file is bundled at ``data/external/AGILE.csv``.
+See ``docs/DATASETS.md`` for source, license, checksum, and attribution.
 
 ⚠️ This is **not the platform's own 14 properties** (size, zeta, ...). It only shows that the learning architecture
 (multi-task GNN + global features) gives meaningful regression on real experimental data too and is

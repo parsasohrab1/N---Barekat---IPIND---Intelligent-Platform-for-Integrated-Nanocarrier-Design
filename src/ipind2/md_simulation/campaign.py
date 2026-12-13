@@ -54,7 +54,8 @@ def run_campaign(model_dir: str, n: int, ns: float, platform: str, out: str, pyt
     engine = CondaOpenMMEngine(python=python, platform=platform)
     if not engine.available():
         raise MDEngineUnavailable("set IPIND_MD_PYTHON to the ipind-md environment's python")
-    candidates = smiles or pick_candidates(model_dir, n)
+    expected_candidates = list(dict.fromkeys(smiles or pick_candidates(model_dir, n)))
+    candidates = expected_candidates
     if shard:
         index, count = (int(x) for x in shard.split("/"))
         if not 0 <= index < count:
@@ -79,9 +80,11 @@ def run_campaign(model_dir: str, n: int, ns: float, platform: str, out: str, pyt
             "wall_seconds": round(time.time() - t0, 1), "platform": meta["platform"],
             "restarts": meta.get("restarts", 0), "production_wall_seconds": round(meta["wall_seconds"], 1),
         })
-    complete = bool(rows) and not failures and all(r["meets_100ns"] for r in rows)
+    shard_complete = bool(rows) and not failures and all(r["meets_100ns"] for r in rows)
+    complete = shard_complete and len(rows) == len(expected_candidates)
     report = {
         "complete": complete, "required_ns": REQUIRED_MD_NS, "requested_ns": ns,
+        "shard_complete": shard_complete, "expected_candidates": expected_candidates,
         "model": "OpenFF 2.2.0 (Sage) + Gasteiger charges + OBC2 implicit solvent; single solute; Langevin 310 K, 2 fs",
         "limitations": [
             "single molecule in implicit solvent: no self-assembly, no bilayer/particle, no binding free energy",
@@ -100,22 +103,34 @@ def merge_reports(paths: List[str], out: str) -> dict:
     """Combine shard reports into one; `complete` is recomputed from the merged candidates (never copied)."""
     merged = {"candidates": [], "failures": [], "total_wall_seconds": 0.0, "shards": len(paths)}
     first = None
-    seen = set()
+    expected = None
+    candidates = {}
     for path in paths:
         report = json.loads(Path(path).read_text(encoding="utf-8"))
         first = first or report
+        if "expected_candidates" in report:
+            report_expected = set(report["expected_candidates"])
+            if expected is not None and report_expected != expected:
+                raise ValueError("Cannot merge reports from different candidate lists")
+            expected = report_expected
         for row in report["candidates"]:
-            if row["smiles"] not in seen:
-                seen.add(row["smiles"])
-                merged["candidates"].append(row)
+            smiles = row["smiles"]
+            if smiles not in candidates or row["simulated_ns"] > candidates[smiles]["simulated_ns"]:
+                candidates[smiles] = row
         merged["failures"] += report.get("failures", [])
         merged["total_wall_seconds"] += report.get("total_wall_seconds", 0.0)
+    merged["candidates"] = list(candidates.values())
+    if expected is not None:
+        merged["expected_candidates"] = sorted(expected)
     done = {r["smiles"] for r in merged["candidates"]}
     merged["failures"] = [f for f in merged["failures"] if f["smiles"] not in done]
     for key in ("required_ns", "requested_ns", "model", "limitations"):
         merged[key] = first.get(key) if first else None
-    merged["complete"] = bool(merged["candidates"]) and not merged["failures"] and all(
-        r["meets_100ns"] for r in merged["candidates"]
+    merged["complete"] = (
+        bool(candidates)
+        and (expected is None or expected == candidates.keys())
+        and not merged["failures"]
+        and all(r["meets_100ns"] and r["simulated_ns"] >= REQUIRED_MD_NS for r in candidates.values())
     )
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -152,7 +167,7 @@ def main() -> int:
     for row in report["candidates"]:
         print(f"{row['smiles'][:50]:50s} atoms={row['n_atoms']:3d} {row['simulated_ns']}ns Rg={row['rg_mean_A']:.2f}Å "
               f"{row['ns_per_day']:.0f} ns/day stable={row['stable']}")
-    return 0 if report["complete"] else 1
+    return 0 if report["shard_complete"] else 1
 
 
 if __name__ == "__main__":

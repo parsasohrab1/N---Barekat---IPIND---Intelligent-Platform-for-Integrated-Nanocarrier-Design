@@ -1,0 +1,2 @@
+# Preserve the published source bytes and avoid noisy diffs in long SMILES fields.
+data/external/lnp_atlas/LNP_Atlas_DB_202509_v1.csv binary

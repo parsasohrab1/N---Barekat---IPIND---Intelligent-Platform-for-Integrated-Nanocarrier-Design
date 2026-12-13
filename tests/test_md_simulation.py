@@ -336,6 +336,27 @@ class TestCampaignAndResumableRuns:
         assert failed["complete"] is False
         assert merge_reports([self._report(tmp_path, "e.json", [])], str(tmp_path / "m3.json"))["complete"] is False
 
+    def test_merge_requires_every_candidate_and_keeps_longer_reruns(self, tmp_path):
+        import json
+        from pathlib import Path
+
+        from ipind2.md_simulation.campaign import merge_reports
+
+        expected = ["CCO", "CCN"]
+
+        def shard(name, rows):
+            path = Path(self._report(tmp_path, name, rows))
+            report = json.loads(path.read_text())
+            report["expected_candidates"] = expected
+            path.write_text(json.dumps(report))
+            return str(path)
+
+        partial = shard("partial.json", [self._row("CCO", 100.0)])
+        assert not merge_reports([partial], str(tmp_path / "incomplete.json"))["complete"]
+        short = shard("short.json", [self._row("CCN", 2.0)])
+        finished = shard("finished.json", [self._row("CCN", 100.0)])
+        assert merge_reports([partial, short, finished], str(tmp_path / "complete.json"))["complete"]
+
     def test_merge_dedupes_and_clears_failures_that_were_rerun(self, tmp_path):
         from ipind2.md_simulation.campaign import merge_reports
 

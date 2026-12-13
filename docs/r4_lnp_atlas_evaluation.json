@@ -1,0 +1,122 @@
+{
+  "protocol": "docs/R4_LNP_ATLAS_PROTOCOL.md",
+  "dataset": "data/external/lnp_atlas/LNP_Atlas_DB_202509_v1.csv",
+  "dataset_sha256": "624ba8424cc89855251ff20d8a3edf81f36e87a89b0f8c789c375860bbe83cb0",
+  "target": "particle_size_nm_std; scalar/mean value in nm",
+  "seed": 20261213,
+  "parser_counts": {
+    "invalid_or_missing_ionizable_smiles": 132,
+    "scalar": 668,
+    "mean_pm_sd": 119,
+    "excluded_ambiguous": 168,
+    "z_average": 5
+  },
+  "n_raw": 1092,
+  "n_usable": 792,
+  "n_fit_after_overlap_filter": 385,
+  "n_feedback": 10,
+  "n_feedback_publications": 10,
+  "n_holdout": 135,
+  "n_holdout_publications": 10,
+  "fit_publications": [
+    "10.1002/adfm.202106727",
+    "10.1002/adma.201505822",
+    "10.1002/anie.201809056",
+    "10.1002/btm2.10580",
+    "10.1016/j.cej.2022.136310",
+    "10.1016/j.jconrel.2005.06.014",
+    "10.1016/j.jconrel.2019.10.028",
+    "10.1016/j.jpha.2024.100996",
+    "10.1016/j.nano.2012.05.019",
+    "10.1016/j.nano.2016.12.014",
+    "10.1016/j.ymthe.2018.03.010",
+    "10.1021/acs.nanolett.0c01386",
+    "10.1021/acsnano.8b01516",
+    "10.1038/mtna.2014.61",
+    "10.1038/ncomms5277",
+    "10.1038/s41467-022-33157-4",
+    "10.1038/s41467-024-45422-9",
+    "10.1038/s41467-024-50093-7",
+    "10.1038/s41563-020-00886-0",
+    "10.1038/s41587-019-0247-3",
+    "10.1039/c9nr09347h",
+    "10.1039/d1bm01454d",
+    "10.1073/pnas.0910603106",
+    "10.1073/pnas.1209367109",
+    "10.1073/pnas.1306529110",
+    "10.1126/sciadv.abf4398",
+    "10.3390/pr11061718",
+    "10.34133/bmr.0017",
+    "title:structure of lipid nanoparticles containing sirna or mrna by dynamic nuclear polarization enhanced nmr spectroscopy"
+  ],
+  "feedback_publications": [
+    "10.1002/adma.201606944",
+    "10.1016/j.jconrel.2025.01.071",
+    "10.1021/acs.jpcb.5b02891",
+    "10.1021/acs.nanolett.5b02497",
+    "10.1021/acsmedchemlett.8b00652",
+    "10.1038/nbt.1602",
+    "10.1038/s41467-024-50619-z",
+    "10.1039/d0bm01609h",
+    "10.1039/d5nr00433k",
+    "10.1126/sciadv.abc2315"
+  ],
+  "holdout_publications": [
+    "10.1002/jbm.a.37705",
+    "10.1002/smll.201805097",
+    "10.1016/j.ijpharm.2023.123050",
+    "10.1016/j.jconrel.2016.05.059",
+    "10.1021/jacs.2c12893",
+    "10.1038/s41551-021-00786-x",
+    "10.1039/d1na00712b",
+    "10.1101/2023.11.09.565872",
+    "10.1101/2024.09.27.614859",
+    "10.1248/cpb.c24-00089"
+  ],
+  "leakage_audit": {
+    "publication_overlap_fit_holdout": 0,
+    "publication_overlap_feedback_holdout": 0,
+    "exact_formulation_overlap_fit_holdout": 0,
+    "exact_formulation_overlap_feedback_holdout": 0,
+    "exact_formulation_overlap_fit_feedback": 0
+  },
+  "model": {
+    "class": "sklearn.ensemble.ExtraTreesRegressor",
+    "parameters": {
+      "n_estimators": 500,
+      "min_samples_leaf": 3,
+      "max_features": 0.8,
+      "random_state": 20261213
+    },
+    "feature_note": "RDKit descriptors by named component plus sorted normalized molar ratios; no paper or outcome metadata",
+    "update": "refit on initial training rows plus 10 held-back real measurements from 10 distinct publications"
+  },
+  "before": {
+    "n": 135,
+    "rmse_nm": 84.32234461108908,
+    "mae_nm": 53.980894763909745,
+    "r2": -0.073245566235969
+  },
+  "after": {
+    "n": 135,
+    "rmse_nm": 84.2741686259658,
+    "mae_nm": 54.412594051006316,
+    "r2": -0.07201955924036274
+  },
+  "mean_per_publication_rmse_reduction_nm": -0.39668407479567225,
+  "publication_bootstrap_95pct_ci_nm": [
+    -0.8783056025847462,
+    0.0678824907742533
+  ],
+  "improved": true,
+  "r4_data_gate_passed": false,
+  "r4_data_gate_reasons_not_met": [
+    "paper_bootstrap_interval_includes_no_improvement"
+  ],
+  "scope_limit": "Offline formulation-level public-data update; not the production single-molecule GNN or /lab/results API.",
+  "versions": {
+    "numpy": "2.4.6",
+    "scikit_learn": "1.9.1",
+    "rdkit": "2026.09.3"
+  }
+}

@@ -36,6 +36,10 @@ python -m ipind2.api.manage serve --host 0.0.0.0 --port 8443 --certfile c.pem --
 # or docker compose up (nginx with TLS 1.3 + PostgreSQL + Redis; deploy/nginx.conf)
 ```
 Running on a non-local interface without TLS is deliberately rejected (SEC-03).
+In Compose, nginx terminates TLS and is the only service with a published port.
+The API listens for HTTP on the Compose network. Direct CLI deployments still require TLS
+when binding to a non-local interface. The API does not trust forwarded headers in this setup,
+so request audit entries record the proxy address.
 
 ## Daily backup (SEC-06)
 
@@ -53,6 +57,26 @@ The PASS gate means: relative RMSE degradation ≤ 5%, R² degradation ≤ 0.02 
 ## Lab feedback (FR-06/FR-11)
 
 Record results with `POST /lab/results` (or `lab_automation` CSV/REST); `POST /active-learning/retrain` fine-tunes the model after 10 new results (or `force`) and marks the results as "consumed". **Warning:** the current replay is synthetic data; in production supply real training data as `replay` to reduce catastrophic forgetting.
+
+For criterion R4, evaluate a separate feedback round before updating a staging model. Agree on the
+primary measurement with the partner lab, lock the experimental holdout before training, and keep it
+outside the feedback inputs. Both CSV files require `smiles` and the selected experimental column.
+Use one row per distinct structure, aggregate replicates before export, and retain the laboratory
+record that establishes the origin and units of both files.
+
+```bash
+python -m ipind2.lab_automation.validate \
+  --model-dir models/current \
+  --feedback /path/to/feedback.csv --holdout /path/to/holdout.csv \
+  --measurement experimental_size_nm --lab-evidence LAB-REPORT-ID \
+  --out /path/to/lab-validation.json
+```
+
+The evaluation loads a fresh copy of the model, checks for overlap in canonical structures,
+and records the input hashes and before/after normalized RMSE for the chosen measurement. This
+controlled round uses measured feedback without replay. It keeps the original bundle on disk.
+Use the TRL assessor's real-lab flags only after verifying the lab records and the improvement in
+the evaluation report. A software smoke test with artificial data provides no R4 evidence.
 
 ## Operational limitations
 

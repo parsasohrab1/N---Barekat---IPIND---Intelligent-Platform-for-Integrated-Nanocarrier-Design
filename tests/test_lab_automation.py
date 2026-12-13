@@ -162,6 +162,19 @@ class TestIngestion:
         assert "molecule_id" in df.columns
 
 
+def test_feedback_validation_rejects_equivalent_holdout_structure(tmp_path):
+    from ipind2.lab_automation.validate import validate_feedback
+
+    feedback = tmp_path / "feedback.csv"
+    holdout = tmp_path / "holdout.csv"
+    column = "experimental_size_nm"
+    feedback.write_text("smiles," + column + "\n" + "".join(f'{"C" * n}O,42\n' for n in range(1, 11)))
+    holdout.write_text(f"smiles,{column}\nOCC,44\n")
+
+    with pytest.raises(ValueError, match="same molecular structure"):
+        validate_feedback(tmp_path / "unused-model", feedback, holdout, column, "test-fixture")
+
+
 class TestShouldTriggerRetrain:
     def test_below_threshold(self):
         assert not should_trigger_retrain(5, min_batch=10)
