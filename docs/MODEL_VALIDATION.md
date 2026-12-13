@@ -33,7 +33,7 @@ The NFR-06 measurement **does not include MD**.
 
 ## Benchmark on real public data
 
-Dataset: LANTERN/AGILE HeLa — 1100 ionizable lipids with **experimental** transfection efficiency (`data/AGILE.csv`, [MIT repo](https://github.com/AsalMehradfar/LANTERN); the file is not shipped with the repo, download it into `data/external/`). LNP-622 has no direct public file and LANCE is available only on request from its authors; neither was run.
+Dataset: LANTERN/AGILE HeLa — 1100 ionizable lipids with **experimental** transfection efficiency (`data/external/AGILE.csv`, now bundled; [pinned source](https://github.com/AsalMehradfar/LANTERN/tree/11240f29ef92323649ae60d177b21df77e2d428b)). A complementary public dataset with measured LNP physical properties is bundled at `data/external/lnp_atlas/`; see [`DATASETS.md`](DATASETS.md) for attribution and limits. LNP-622 has no direct public file and LANCE is available only on request from its authors; neither was run.
 
 ### Path to improvement (including the failed steps)
 
