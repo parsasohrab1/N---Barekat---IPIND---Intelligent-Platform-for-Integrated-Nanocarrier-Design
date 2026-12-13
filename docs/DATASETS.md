@@ -20,7 +20,7 @@ The LNP Atlas source file's Zenodo MD5 is `f77ec01fe88e16f558c09c41bcc10610`. It
 
 - The AGILE endpoint is transfection efficiency. It does not validate particle size, zeta potential, loading, or cytotoxicity.
 - LNP Atlas rows describe whole formulations with multiple lipid components and literature-specific assay conditions. A formulation is not a single molecule. Do not flatten its component SMILES into one molecule or assign a fabricated `molecule_id`.
-- LNP Atlas is imported as public experimental evidence, but it has not yet been deduplicated against training data, split by publication, or used to produce an independent holdout result. Its addition alone does not satisfy the project's R4 gate or raise the computed TRL.
+- LNP Atlas is imported as public experimental evidence and has now been evaluated under a frozen paper-grouped protocol; see [`r4_lnp_atlas_evaluation.json`](r4_lnp_atlas_evaluation.json). The first run found no DOI or exact-formulation overlap, but did **not** show robust improvement after the 10-result update. R4 remains unmet.
 - The Atlas paper notes that measurements originate from different publications; protocols and reporting conventions can vary. Preserve source, publication, and assay metadata when deriving a model-ready table.
 
 The files are intentionally raw. The registered AGILE benchmark remains reproducible with:
