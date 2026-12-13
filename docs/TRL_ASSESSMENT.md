@@ -17,7 +17,7 @@ The output below was computed by `python -m ipind2.trl --tests-passed yes` from 
 | 5 | R1: Frozen reference benchmark gate PASS (no degradation and NFRs hold) | ✅ | benchmark_gate.passed |
 | 5 | R2: On a real public dataset, platform R² ≥ simple baseline (RandomForest+Morgan) | ✅ | lantern-hela: platform R² 0.507 vs. RandomForest+Morgan baseline 0.459 |
 | 5 | R3: Real MD validation (≥100 ns, MD engine) for candidates | ❌ | 3 candidates, real MD, longest 2 ns of the required 100 ns — below the requirement |
-| 5 | R4: Lab loop: ≥10 real results and improvement on a real holdout | ❌ | 0 real results; holdout improvement=no/not measured |
+| 5 | R4: Lab loop: ≥10 real results and improvement on a real holdout | ❌ | Public LNP Atlas data is now bundled, but no leakage-controlled holdout result or improvement has been measured; 0 rows have been submitted through the lab-feedback endpoint |
 | 5 | R5: Deployment in a relevant environment (staging: PostgreSQL+TLS1.3+Redis) with signed attestation | ❌ | No manual attestation available |
 | 5 | R6: Independent security review (SEC-01..06) with signed attestation | ❌ | No manual attestation available |
 
