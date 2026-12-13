@@ -30,7 +30,7 @@ The output below was computed by `python -m ipind2.trl --tests-passed yes` from 
 |---|---|---|
 | R2 | ✅ **Met** (after adding Morgan fingerprints): platform R² 0.51 vs RandomForest 0.46 on real LANTERN/AGILE (5 splits, wins 5/5, p=0.008). Still far below the paper-reported 0.82 (different protocol). **This still does not test the platform's own properties (size, zeta, ...) on real data** — that needs R4 / LANCE / LNP-622 | The current criterion is only "≥ simple baseline"; making it stricter (e.g. ≥ 0.6) is a team decision |
 | R3 | **Engine installed and working; length not reached.** Real OpenMM MD (Sage + Gasteiger + implicit solvent) ran 2 ns on 3 candidates (stable). Still needed: 100 ns each — about 17–19 h per candidate on this laptop at 125–144 ns/day, so ~2.5 days for 3, or a GPU server/cloud; ideally with explicit solvent and CHARMM36/OPLS-AA or AM1-BCC charges on Linux | Compute time (`python -m ipind2.md_simulation.campaign --ns 100`); methodological upgrade is a team decision |
-| R4 | Record ≥ 10 **real** lab results with `POST /lab/results`, run `retrain` and show improvement on a real holdout | Partner lab; supply replay from real training data |
+| R4 | Use the bundled LNP Atlas or new lab data to define a publication-aware, frozen real holdout; run the feedback/retraining loop with ≥10 real results and show improvement on that holdout. The imported CSV alone does not meet the gate. | Data analysis and holdout evaluation; partner lab if new measurements are needed |
 | R5 | Deploy `docker compose` in staging (PostgreSQL + TLS 1.3 + Redis) and a signed attestation in `docs/trl_attestations.json` | Infrastructure team |
 | R6 | Independent security review (SEC-01..06) and signed attestation | Independent reviewer |
 
