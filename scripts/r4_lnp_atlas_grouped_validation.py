@@ -11,10 +11,12 @@ from pathlib import Path
 
 import numpy as np
 from rdkit import Chem, RDLogger
+from rdkit import rdBase
 from rdkit.Chem import Descriptors, Lipinski
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import GroupShuffleSplit
+import sklearn
 
 RDLogger.DisableLog("rdApp.*")
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
@@ -267,8 +269,17 @@ def run(dataset: Path, out: Path):
             and after["rmse_nm"] < before["rmse_nm"]
             and ci[0] > 0
         ),
+        "r4_data_gate_reasons_not_met": [
+            reason for condition, reason in (
+                (len(selected) >= 10, "fewer_than_10_feedback_results"),
+                (len({r["group"] for r in selected}) >= 10, "feedback_not_from_10_distinct_publications"),
+                (overlap_hold_fit == 0 and overlap_hold_feedback == 0, "heldout_leakage_detected"),
+                (after["rmse_nm"] < before["rmse_nm"], "holdout_rmse_did_not_decrease"),
+                (ci[0] > 0, "paper_bootstrap_interval_includes_no_improvement"),
+            ) if not condition
+        ],
         "scope_limit": "Offline formulation-level public-data update; not the production single-molecule GNN or /lab/results API.",
-        "versions": {"numpy": np.__version__},
+        "versions": {"numpy": np.__version__, "scikit_learn": sklearn.__version__, "rdkit": rdBase.rdkitVersion},
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
