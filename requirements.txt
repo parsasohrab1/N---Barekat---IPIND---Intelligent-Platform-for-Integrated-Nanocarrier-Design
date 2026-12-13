@@ -6,7 +6,7 @@ scipy>=1.10
 torch>=2.1
 rdkit>=2023.9
 shap>=0.44
-pyarrow>=14
+pyarrow>=14,<26  # PyArrow 26 requires NumPy 2; IPIND still supports NumPy 1.x.
 # Service and data
 fastapi>=0.110
 uvicorn>=0.27

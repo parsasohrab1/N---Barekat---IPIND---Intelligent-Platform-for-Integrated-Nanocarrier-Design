@@ -3,6 +3,8 @@
 services:
   api:
     build: .
+    # Only the proxy publishes a port. TLS terminates at nginx.
+    command: ["uvicorn", "ipind2.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
     environment:
       IPIND_JWT_SECRET: ${IPIND_JWT_SECRET:?not set}
       IPIND_ENCRYPTION_KEY: ${IPIND_ENCRYPTION_KEY:?not set}
@@ -11,7 +13,11 @@ services:
       IPIND_MODEL_DIR: /models
     volumes:
       - ./models/current:/models:ro
-    depends_on: [db, redis]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     expose: ["8000"]
   proxy:
     image: nginx:1.27-alpine
@@ -19,7 +25,9 @@ services:
     volumes:
       - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./deploy/certs:/etc/nginx/certs:ro
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
   db:
     image: postgres:16-alpine
     environment:
@@ -27,8 +35,18 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?not set}
       POSTGRES_DB: ipind2
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ipind", "-d", "ipind2"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 volumes:
   pgdata:
