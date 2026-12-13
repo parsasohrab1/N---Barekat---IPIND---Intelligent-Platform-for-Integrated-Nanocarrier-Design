@@ -1,0 +1,145 @@
+name: Compose staging smoke
+
+on:
+  push:
+    branches: [Sonia-Kazemi]
+    paths:
+      - .github/workflows/staging-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Train the disposable smoke model
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install .
+          ipind2-train --profile smoke --out models/current
+      - name: Prepare disposable credentials and TLS
+        run: |
+          python - <<'PY'
+          import os
+          import secrets
+          from ipind2.security import generate_key
+
+          values = {
+              "IPIND_JWT_SECRET": secrets.token_urlsafe(48),
+              "IPIND_ENCRYPTION_KEY": generate_key(),
+              "POSTGRES_PASSWORD": secrets.token_urlsafe(32),
+              "IPIND_SMOKE_PASSWORD": secrets.token_urlsafe(32),
+          }
+          with open(os.environ["GITHUB_ENV"], "a") as stream:
+              for key, value in values.items():
+                  print(f"::add-mask::{value}")
+                  stream.write(f"{key}={value}\n")
+          PY
+          mkdir -p deploy/certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost \
+            -keyout deploy/certs/privkey.pem -out deploy/certs/fullchain.pem
+      - name: Start the exact Compose stack
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Verify the authenticated design flow
+        run: |
+          curl --silent --show-error --fail --cacert deploy/certs/fullchain.pem --tlsv1.3 https://localhost/health
+          if curl --silent --cacert deploy/certs/fullchain.pem --tls-max 1.2 https://localhost/health; then
+            echo "TLS 1.2 was accepted"
+            exit 1
+          fi
+          docker compose exec -T db pg_isready -U ipind -d ipind2
+          docker compose exec -T redis redis-cli ping | grep -Fx PONG
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import time
+          from pathlib import Path
+
+          import pyotp
+          import requests
+
+          password = os.environ["IPIND_SMOKE_PASSWORD"]
+          bootstrap = """
+          import os
+          import pyotp
+          from ipind2.cache import RedisCache, make_cache
+          from ipind2.database import make_engine, make_session_factory, session_scope
+          from ipind2.security import AuthService
+
+          assert isinstance(make_cache(), RedisCache)
+          with session_scope(make_session_factory(make_engine())) as session:
+              auth = AuthService(session)
+              _, uri = auth.create_user("staging-smoke", os.environ["IPIND_SMOKE_PASSWORD"], "researcher")
+              secret = pyotp.parse_uri(uri).secret
+              auth.confirm_totp("staging-smoke", pyotp.TOTP(secret).now())
+          print(secret)
+          """
+          secret = subprocess.check_output(
+              ["docker", "compose", "exec", "-T", "-e", "IPIND_SMOKE_PASSWORD", "api", "python", "-"],
+              input=bootstrap, text=True,
+          ).strip()
+          base = "https://localhost"
+          with requests.Session() as client:
+              client.trust_env = False
+              client.verify = "deploy/certs/fullchain.pem"
+
+              def request(method, path, **kwargs):
+                  result = client.request(method, base + path, timeout=15, **kwargs)
+                  result.raise_for_status()
+                  return result
+
+              login = request("POST", "/auth/login", json={
+                  "username": "staging-smoke", "password": password, "totp_code": pyotp.TOTP(secret).now(),
+              })
+              client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
+              job = request("POST", "/design", json={
+                  "query": "A lipid nanocarrier with a size between 80 and 120 nm",
+                  "n_generate": 100, "n_pareto": 6, "n_final": 2, "optimize_iterations": 10,
+                  "run_md": False, "explain": False,
+              })
+              job_id = job.json()["job_id"]
+              for _ in range(90):
+                  result = request("GET", f"/jobs/{job_id}").json()
+                  if result["status"] in ("done", "failed"):
+                      break
+                  time.sleep(2)
+              assert result["status"] == "done", f"Job ended with status {result['status']}"
+              assert result["result"]["final_candidates"]
+              request("GET", f"/reports/{job_id}")
+              assert request("GET", "/health").json()["model_loaded"]
+
+          evidence = {
+              "scope": "Disposable GitHub Actions Compose smoke test",
+              "source_commit": os.environ["GITHUB_SHA"],
+              "model_version": result["result"]["model_version"],
+              "tls_1_3": "passed",
+              "tls_1_2": "rejected",
+              "postgresql_redis_totp_design_and_report": "passed",
+              "staging_attested": False,
+          }
+          Path("staging-smoke.json").write_text(json.dumps(evidence, indent=2) + "\n")
+          PY
+      - name: Upload smoke evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-staging-smoke-evidence
+          path: staging-smoke.json
+          retention-days: 14
+      - name: Stop disposable services
+        if: always()
+        run: docker compose down --volumes
