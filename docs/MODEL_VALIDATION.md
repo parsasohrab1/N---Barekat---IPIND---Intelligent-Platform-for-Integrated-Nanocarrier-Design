@@ -33,6 +33,13 @@ The NFR-06 measurement **does not include MD**.
 
 ## Benchmark on real public data
 
+The results below are reported by the project. The source CSV is not bundled.
+The benchmark measures HeLa transfection efficiency only. It does not validate
+the synthetic size, zeta potential or cytotoxicity targets. See the
+[evidence register](EVIDENCE_REGISTER.md) for the distinction between reported
+results and independently verified evidence.
+
+
 Dataset: LANTERN/AGILE HeLa — 1100 ionizable lipids with **experimental** transfection efficiency (`data/AGILE.csv`, [MIT repo](https://github.com/AsalMehradfar/LANTERN); the file is not shipped with the repo, download it into `data/external/`). LNP-622 has no direct public file and LANCE is available only on request from its authors; neither was run.
 
 ### Path to improvement (including the failed steps)

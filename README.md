@@ -28,6 +28,18 @@ src/ipind2/
 tests/                    Tests
 ```
 
+## Evidence at a glance
+
+The main model validation metrics use synthetic data. A separate public-data
+benchmark is reported for HeLa transfection efficiency, with mean R² of
+0.507 across five splits. The source CSV is external to this repository.
+This benchmark does not establish accuracy for size, zeta potential or
+cytotoxicity. No project-specific experimental lab results are reported.
+
+See [the evidence register](docs/EVIDENCE_REGISTER.md) for scope and limitations.
+The [assurance checklist](docs/ASSURANCE_CHECKLIST.md) describes release reviews.
+Run `python tools/check_evidence.py` to check register metadata.
+
 ## Status
 
 | | |

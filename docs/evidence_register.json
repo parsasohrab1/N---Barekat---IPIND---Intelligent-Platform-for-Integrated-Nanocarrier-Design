@@ -1,0 +1,37 @@
+[
+  {
+    "id": "synthetic-holdout",
+    "kind": "synthetic",
+    "status": "reported",
+    "source": "docs/validation_report.json",
+    "scope": "Synthetic holdout metrics"
+  },
+  {
+    "id": "public-benchmark",
+    "kind": "experimental",
+    "status": "reported",
+    "source": "docs/public_benchmark.json",
+    "scope": "Reported public-data benchmark; raw data is external"
+  },
+  {
+    "id": "simulation-report",
+    "kind": "simulation",
+    "status": "reported",
+    "source": "docs/MODEL_VALIDATION.md",
+    "scope": "Limited simulation evidence described in project documentation"
+  },
+  {
+    "id": "lab-feedback-status",
+    "kind": "experimental",
+    "status": "reported",
+    "source": "docs/TRL_ASSESSMENT.md",
+    "scope": "Assessment reports zero project-specific laboratory results"
+  },
+  {
+    "id": "structure-inventory",
+    "kind": "inventory",
+    "status": "reported",
+    "source": "docs/validation_report.json",
+    "scope": "Combinatorial inventory and source counts"
+  }
+]
