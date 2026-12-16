@@ -34,7 +34,7 @@ def pkpd_simulate(
     if not 0 < emax <= 100 or not 0 < duration_h <= 720 or not 0 < step_h <= 6:
         raise ValueError("emax must be 0–100; duration 0–720 h; step 0–6 h")
     kr = math.log(2) / release_half_life_h
-    ke = max(clearance_l_h / volume_l, math.log(2) / elimination_half_life_h)
+    ke = clearance_l_h / volume_l\n    clearance_implied_half_life_h = math.log(2) / ke
     depot, central = dose_mg, 0.0
     points = []
     n = int(math.ceil(duration_h / step_h))
@@ -56,7 +56,7 @@ def pkpd_simulate(
         "model": "one_compartment_depot_release_emax_v1",
         "evidence_status": "parameterized_scenario_not_experimental_prediction",
         "assumptions": ["IV depot input", "first-order release", "one well-mixed central compartment",
-                        "first-order elimination", "instantaneous Emax relationship"],
+                        "first-order elimination with k=clearance/volume",\n                        "entered elimination half-life is a consistency reference, not a fitted parameter",\n                        "instantaneous Emax relationship"],
         "parameters": {"dose_mg": dose_mg, "volume_l": volume_l, "clearance_l_h": clearance_l_h,
                        "release_half_life_h": release_half_life_h,
                        "elimination_half_life_h": elimination_half_life_h,
