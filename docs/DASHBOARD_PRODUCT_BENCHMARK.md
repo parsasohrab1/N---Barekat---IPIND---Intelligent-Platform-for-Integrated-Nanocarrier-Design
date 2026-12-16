@@ -52,3 +52,12 @@ These workspaces are intentionally marked integration-required; no fake experime
 **TRL 5 research validation:** run ≥100 ns real MD on selected candidates; collect ≥10 real laboratory records and evaluate improvement on a frozen real holdout; deploy in a relevant staging environment; complete an independent security review.
 
 **TRL 6 translational product:** integrate LIMS/ELN and instrument adapters; add validated PK/PD and biodistribution models; implement complete MIRIBEL metadata; add QbD/DoE and stability modules backed by partner datasets; validate on independent prospective experiments.
+
+
+## Public sources consulted
+
+- METiS TechBio, NanoForge launch announcement (16 September 2025): https://www.metistechbio.com/en/qyxw/180.html
+- METiS TechBio, platform portfolio and AiLNP / AiRNA / AiTEM descriptions: https://www.metistechbio.com/en/jsyyf.html
+- Nature Reviews Bioengineering (17 September 2026), *Artificial intelligence and machine learning in nanoparticle drug delivery systems*: https://www.nature.com/articles/s44222-026-00495-7
+- Nature / npj Computational Materials, review of AI methodologies in nanoparticle drug-delivery optimization: https://www.nature.com/articles/s41698-026-01513-y
+- Public research overview of nanomaterial repositories and AI workflows: https://pmc.ncbi.nlm.nih.gov/articles/PMC13158431/
