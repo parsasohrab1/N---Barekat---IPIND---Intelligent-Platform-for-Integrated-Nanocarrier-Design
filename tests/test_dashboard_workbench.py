@@ -8,7 +8,7 @@ def test_dashboard_exposes_research_workbench_modules():
         "Bio & pharmacology", "Simulation & validation",
         "Formulation & scale-up", "Lab & active learning",
         "Benchmark & readiness", "FAIR data & reports",
-        "Governance & audit",
+        "Governance & audit", "Translational research models",
     ):
         assert label in html
 
@@ -18,7 +18,7 @@ def test_dashboard_uses_existing_api_routes_and_nonce():
     for route in (
         "/health", "/auth/login", "/nlp/parse", "/design", "/jobs/",
         "/predict", "/validate", "/lab/results", "/active-learning/retrain",
-        "/reports/", "/export/", "/audit", "/metrics",
+        "/reports/", "/export/", "/audit", "/metrics", "/translational/pkpd/simulate",\n        "/translational/biodistribution/simulate", "/translational/protein-corona/analyze",\n        "/translational/immunogenicity/screen", "/translational/lims/validate",
     ):
         assert route in html
     assert 'nonce="nonce-value"' in html
