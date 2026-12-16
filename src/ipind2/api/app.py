@@ -131,6 +131,36 @@ class SmilesRequest(BaseModel):
         return values
 
 
+class PKPDSimulationRequest(BaseModel):
+    dose_mg: float = Field(gt=0, le=100000)
+    volume_l: float = Field(gt=0, le=100000)
+    clearance_l_h: float = Field(gt=0, le=100000)
+    release_half_life_h: float = Field(gt=0, le=10000)
+    elimination_half_life_h: float = Field(gt=0, le=10000)
+    emax: float = Field(gt=0, le=100)
+    ec50_mg_l: float = Field(gt=0, le=100000)
+    duration_h: float = Field(default=48, gt=0, le=720)
+    step_h: float = Field(default=0.5, gt=0, le=6)
+
+
+class BiodistributionRequest(BaseModel):
+    plasma_fraction: float = Field(gt=0, le=1)
+    tissue_partition: Dict[str, float] = Field(min_length=1, max_length=20)
+    time_h: List[float] = Field(default=[0, 1, 2, 4, 8, 24], min_length=1, max_length=200)
+
+
+class ProteinCoronaRequest(BaseModel):
+    proteins: List[Dict[str, Any]] = Field(min_length=1, max_length=200)
+
+
+class ImmunogenicityRequest(BaseModel):
+    assays: Dict[str, float] = Field(default_factory=dict, max_length=8)
+
+
+class LIMSRecordRequest(BaseModel):
+    record: Dict[str, Any] = Field(max_length=30)
+
+
 class LabRowsRequest(BaseModel):
     rows: List[Dict[str, Any]] = Field(min_length=1, max_length=1000)
 
@@ -544,5 +574,51 @@ def create_app(
             "message": f"Model updated with {report_.n_new} new results (replay: {report_.n_replay} synthetic samples)",
             "version": bundle_.version,
         }
+
+    # --- Translational research calculators (transparent, non-clinical) ---
+    @app.post("/translational/pkpd/simulate")
+    def translational_pkpd(body: PKPDSimulationRequest,
+                           principal: Principal = Depends(require("predict"))) -> Dict[str, Any]:
+        from ..translational import pkpd_simulate
+        try:
+            return pkpd_simulate(**body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.post("/translational/biodistribution/simulate")
+    def translational_biodistribution(body: BiodistributionRequest,
+                                      principal: Principal = Depends(require("predict"))) -> Dict[str, Any]:
+        from ..translational import biodistribution_simulate
+        try:
+            return biodistribution_simulate(body.plasma_fraction, body.tissue_partition, body.time_h)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.post("/translational/protein-corona/analyze")
+    def translational_corona(body: ProteinCoronaRequest,
+                             principal: Principal = Depends(require("predict"))) -> Dict[str, Any]:
+        from ..translational import protein_corona_analyze
+        try:
+            return protein_corona_analyze(body.proteins)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.post("/translational/immunogenicity/screen")
+    def translational_immunogenicity(body: ImmunogenicityRequest,
+                                     principal: Principal = Depends(require("predict"))) -> Dict[str, Any]:
+        from ..translational import immunogenicity_screen
+        try:
+            return immunogenicity_screen(body.assays)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.post("/translational/lims/validate")
+    def translational_lims_validate(body: LIMSRecordRequest,
+                                    principal: Principal = Depends(require("lab_ingest"))) -> Dict[str, Any]:
+        from ..translational import validate_lims_record
+        try:
+            return validate_lims_record(body.record)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, str(exc))
 
     return app

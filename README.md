@@ -4,6 +4,7 @@ Integrated platform for intelligent design of drug nanocarriers: combining deep 
 
 Full Software Requirements Specification (SRS): [`docs/SRS.md`](docs/SRS.md)
 Technical comparison with international counterparts (NanoForge, Chemistry42, etc.): [`docs/BENCHMARK.md`](docs/BENCHMARK.md)
+Translational research modules and scientific evidence gates: [`docs/TRANSLATIONAL_MODULES.md`](docs/TRANSLATIONAL_MODULES.md)
 
 ## Project structure
 
